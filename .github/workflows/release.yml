@@ -1,0 +1,26 @@
+name: Check release version
+
+# Swift Package Manager resolves versions from the release's tag, so publishing the GitHub release
+# is the release. This only checks the version the SDK reports to Authsignal matches the tag.
+on:
+  release:
+    types: [published]
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Compare TerminalController.sdkVersion with the tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(sed -n 's/.*static let sdkVersion = "\(.*\)".*/\1/p' Sources/AuthsignalTerminalController/TerminalController.swift)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::TerminalController.sdkVersion is $version but the release tag is $TAG. Bump the version and release again."
+            exit 1
+          fi
+          echo "Released $TAG"
