@@ -1,26 +1,42 @@
-name: Check release version
+name: Release
 
-# Swift Package Manager resolves versions from the release's tag, so publishing the GitHub release
-# is the release. This only checks the version the SDK reports to Authsignal matches the tag.
+# Swift Package Manager installs from git tags, so a release is its tag. This publishes Release
+# Drafter's draft under the version in TerminalController.sdkVersion, so the tag and the version the
+# SDK reports to Authsignal always match. Run it from the Actions tab once the version bump is on main.
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
-  check-version:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: main
 
-      - name: Compare TerminalController.sdkVersion with the tag
+      - name: Publish the draft as v<sdkVersion>
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           version=$(sed -n 's/.*static let sdkVersion = "\(.*\)".*/\1/p' Sources/AuthsignalTerminalController/TerminalController.swift)
-          if [ "v$version" != "$TAG" ]; then
-            echo "::error::TerminalController.sdkVersion is $version but the release tag is $TAG. Bump the version and release again."
+          tag="v$version"
+          if [ -z "$version" ]; then
+            echo "::error::Could not read TerminalController.sdkVersion."
             exit 1
           fi
-          echo "Released $TAG"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::error::$tag is already released. Bump TerminalController.sdkVersion first."
+            exit 1
+          fi
+          draft=$(gh api "repos/$REPO/releases" --jq '[.[] | select(.draft)][0].id // empty')
+          if [ -n "$draft" ]; then
+            gh api -X PATCH "repos/$REPO/releases/$draft" \
+              -f tag_name="$tag" -f name="$tag 🚀" -f target_commitish="$(git rev-parse HEAD)" -F draft=false > /dev/null
+          else
+            gh release create "$tag" --repo "$REPO" --title "$tag 🚀" --target "$(git rev-parse HEAD)" --generate-notes
+          fi
+          echo "Released $tag"

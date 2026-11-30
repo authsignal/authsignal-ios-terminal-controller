@@ -70,11 +70,12 @@ see what each controller runs.
 ## Releasing
 
 Releases follow [authsignal-ios](https://github.com/authsignal/authsignal-ios), without CocoaPods (its trunk
-stopped accepting new pods on 2 December 2026). Swift Package Manager resolves versions from git tags.
+stopped accepting new pods on 2 December 2026). Swift Package Manager installs from git tags, so a release
+is its `vX.Y.Z` tag.
 
 1. Label each PR `feature`, `fix`, `breaking` or `chore`. Release Drafter keeps a draft release with the
-   next version and the changes.
-2. In the PR that ships, bump `TerminalController.sdkVersion` to the draft's version. The SDK reports it to
+   changes and the version it suggests.
+2. Bump `TerminalController.sdkVersion` to the version you're releasing, in a PR. The SDK reports it to
    Authsignal as `device.sdkVersion`.
-3. Publish the draft release. Publishing creates the `vX.Y.Z` tag, which is the release. A workflow checks
-   the tag matches `sdkVersion`.
+3. Once that's on `main`, run the **Release** workflow from the Actions tab. It publishes the draft as
+   `v` + `sdkVersion`, and refuses if that tag already exists.

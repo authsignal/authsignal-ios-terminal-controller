@@ -39,7 +39,7 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
 }
 
 /// A proximity check sent to a reader.
-public struct TerminalCheck: Decodable {
+public struct TerminalCheck: Decodable, Sendable {
   public let id: String
   public let readerId: String
   public let optionId: String?
@@ -51,7 +51,7 @@ public struct TerminalCheck: Decodable {
   public let resultExpiresAt: String
   public let result: Result?
 
-  public struct Result: Decodable {
+  public struct Result: Decodable, Sendable {
     public let state: String
     public let actionState: String?
     public let error: String?

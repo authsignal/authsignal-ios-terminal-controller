@@ -3,7 +3,7 @@ import XCTest
 
 @testable import AuthsignalTerminalController
 
-final class AuthsignalTerminalTests: XCTestCase {
+final class AuthsignalTerminalControllerTests: XCTestCase {
   private let base = URL(string: "https://api.example.com")!
   private let controllerId = "0b8f2a3c-1d2e-4f5a-8b6c-7d8e9f0a1b2c"
   private var storage = PairingStore.MemoryItems()
@@ -240,6 +240,35 @@ final class AuthsignalTerminalTests: XCTestCase {
     XCTAssertNil(terminal.pairing)
     let event = await events.next()
     XCTAssertEqual(event, .keyLost(location: .init(terminalLocationId: "loc", name: "Front bar")))
+  }
+
+  func testCompletedCheckDecodesAsAuthsignalSendsIt() throws {
+    let json = """
+      {
+        "verificationId": "v1", "terminalId": "t1", "optionId": null, "optionName": null,
+        "reference": "sale-42", "status": "COMPLETED", "createdAt": "2026-11-30T00:00:00.000Z",
+        "expiresAt": "2026-11-30T00:02:00.000Z", "resultExpiresAt": "2026-11-30T00:10:00.000Z",
+        "result": {
+          "state": "RESPONSE_RECEIVED", "actionState": "CHALLENGE_SUCCEEDED",
+          "claims": {"org.iso.18013.5.1/age_over_18": true},
+          "credentials": [{
+            "docType": "org.iso.18013.5.1.mDL",
+            "claims": {"org.iso.18013.5.1": {"age_over_18": true, "family_name": "Smith"}},
+            "issuer": {"trusted": true, "authority": "NZTA", "country": "NZ"},
+            "validity": {"validFrom": "2026-01-01T00:00:00Z", "validUntil": "2031-01-01T00:00:00Z"}
+          }]
+        }
+      }
+      """
+    let check = try JSONDecoder().decode(TerminalCheck.self, from: Data(json.utf8))
+
+    XCTAssertTrue(check.isFinished)
+    XCTAssertNil(check.optionId)
+    XCTAssertEqual(check.result?.actionState, "CHALLENGE_SUCCEEDED")
+    let credential = try XCTUnwrap(check.result?.credentials.first)
+    XCTAssertEqual(credential.claims["org.iso.18013.5.1"]?["age_over_18"], .bool(true))
+    XCTAssertEqual(credential.issuer?.authority, "NZTA")
+    XCTAssertEqual(credential.credentialValidUntil, "2031-01-01T00:00:00Z")
   }
 
   func testPairThrowsUnsupportedDeviceWithoutASecureEnclave() async {
