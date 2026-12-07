@@ -32,11 +32,11 @@ version-resolver:
   major:
     labels:
       - "major"
-      - "breaking"
   minor:
     labels:
       - "minor"
       - "feature"
+      - "breaking"
   patch:
     labels:
       - "patch"
