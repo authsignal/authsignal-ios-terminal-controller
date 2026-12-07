@@ -50,9 +50,10 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
   /// True when the reader contacted Authsignal in the last 90 seconds. A check sent to an offline
   /// reader waits until it expires.
   public let online: Bool
-  /// True when the reader has a check that hasn't finished or expired. A check for another sale
-  /// replaces it if the customer hasn't started presenting, and throws ``TerminalError/readerBusy``
-  /// if they have.
+  /// True when the reader has a check that hasn't finished. Starting a check for another sale on it
+  /// replaces that check if the customer hasn't started presenting, and throws
+  /// ``TerminalError/readerBusy`` if they have. While this device's own check is pending,
+  /// ``TerminalController/startCheck(on:reference:)`` throws ``TerminalError/checkPending`` instead.
   public let busy: Bool
   public let lastSeenAt: Date?
 
