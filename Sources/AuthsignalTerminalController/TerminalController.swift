@@ -27,7 +27,7 @@ public final class TerminalController: Sendable {
 
   static let tokenAudience = "authsignal:terminal:controller:token"
   static let unpairAudience = "authsignal:terminal:controller:unpair"
-  static let sdkVersion = "0.2.0"
+  static let sdkVersion = "0.3.0"
   static let busyCodes: Set = ["terminal_busy", "verification_in_progress", "terminal_busy_or_configuration_changed"]
 
   /// Creates a client for a region. Pairings are kept in the Keychain and restored on the next launch.
