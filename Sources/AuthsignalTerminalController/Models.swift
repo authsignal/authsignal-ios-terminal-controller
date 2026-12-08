@@ -60,12 +60,6 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
   public let activity: Activity
   public let lastSeenAt: Date?
 
-  @available(*, deprecated, message: "Use connectionStatus == .online")
-  public var online: Bool { connectionStatus == .online }
-
-  @available(*, deprecated, message: "Use activity != .idle")
-  public var busy: Bool { activity != .idle }
-
   public init(
     id: String, name: String?, connectionStatus: ConnectionStatus, activity: Activity = .idle, lastSeenAt: Date?
   ) {
@@ -74,13 +68,6 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
     self.connectionStatus = connectionStatus
     self.activity = activity
     self.lastSeenAt = lastSeenAt
-  }
-
-  @available(*, deprecated, message: "Use init(id:name:connectionStatus:activity:lastSeenAt:)")
-  public init(id: String, name: String?, online: Bool, busy: Bool = false, lastSeenAt: Date?) {
-    self.init(
-      id: id, name: name, connectionStatus: online ? .online : .offline, activity: busy ? .busy : .idle,
-      lastSeenAt: lastSeenAt)
   }
 
   public struct ConnectionStatus: RawRepresentable, Hashable, Codable, Sendable, CustomStringConvertible {
@@ -104,19 +91,15 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
 
   enum CodingKeys: String, CodingKey {
     case id = "terminalId"
-    case name, connectionStatus, activity, online, busy, lastSeenAt
+    case name, connectionStatus, activity, lastSeenAt
   }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     id = try c.decode(String.self, forKey: .id)
     name = try c.decodeIfPresent(String.self, forKey: .name)
-    connectionStatus =
-      try c.decodeIfPresent(ConnectionStatus.self, forKey: .connectionStatus)
-      ?? (try c.decodeIfPresent(Bool.self, forKey: .online) == true ? .online : .offline)
-    activity =
-      try c.decodeIfPresent(Activity.self, forKey: .activity)
-      ?? (try c.decodeIfPresent(Bool.self, forKey: .busy) == true ? .busy : .idle)
+    connectionStatus = try c.decode(ConnectionStatus.self, forKey: .connectionStatus)
+    activity = try c.decode(Activity.self, forKey: .activity)
     lastSeenAt = c.lenientDate(.lastSeenAt)
   }
 }
