@@ -18,7 +18,7 @@ class TerminalControllerTestCase: XCTestCase {
     #"{"controllerId":"\#(controllerId)","name":"Till 1","location":{"terminalLocationId":"loc","name":"Front counter"},"tenantName":"Cafe"}"#
   }
   let profileBody =
-    #"{"controllerId":"c","name":"Till 1","tenantName":"Cafe","location":{"terminalLocationId":"loc","name":"Front counter"},"terminals":[{"terminalId":"reader-1","name":"Counter reader","online":true,"lastSeenAt":"2026-11-23T00:00:00.000Z"}]}"#
+    #"{"controllerId":"c","name":"Till 1","tenantName":"Cafe","location":{"terminalLocationId":"loc","name":"Front counter"},"terminals":[{"terminalId":"reader-1","name":"Counter reader","connectionStatus":"online","activity":"idle","lastSeenAt":"2026-11-23T00:00:00.000Z"}]}"#
 
   func token(_ value: String, _ expiresIn: Int) -> String {
     #"{"accessToken":"\#(value)","expiresAt":"2030-01-01T00:00:00Z","expiresIn":\#(expiresIn)}"#

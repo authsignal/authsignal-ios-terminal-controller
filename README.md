@@ -10,7 +10,7 @@ Add the package to the dependencies in your `Package.swift`, or in Xcode choose 
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/authsignal/authsignal-ios-terminal-controller", .upToNextMinor(from: "0.3.0"))
+    .package(url: "https://github.com/authsignal/authsignal-ios-terminal-controller", .upToNextMinor(from: "0.1.0"))
 ]
 ```
 
