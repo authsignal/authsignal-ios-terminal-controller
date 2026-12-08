@@ -69,4 +69,11 @@ final class ResultTests: TerminalControllerTestCase {
     XCTAssertEqual(older.activity, .busy)
     XCTAssertEqual(try decode(#"{"terminalId":"reader-1","online":true}"#).activity, .idle)
   }
+
+  @available(*, deprecated)
+  func testOlderAppsTreatAnUnknownActivityAsBusy() throws {
+    let json = #"{"terminalId":"reader-1","activity":"updating","busy":false}"#
+    let reader = try JSONDecoder().decode(TerminalReader.self, from: Data(json.utf8))
+    XCTAssertTrue(reader.busy)
+  }
 }

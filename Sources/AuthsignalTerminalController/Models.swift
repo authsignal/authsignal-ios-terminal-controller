@@ -47,11 +47,11 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
   /// The reader's ID. Pass it to ``TerminalController/startCheck(on:reference:)``.
   public let id: String
   public let name: String?
-  /// Whether the reader contacted Authsignal in the last 90 seconds. A check sent to an offline
-  /// reader waits until it expires.
+  /// ``ConnectionStatus/online`` when the reader contacted Authsignal in the last 90 seconds. A check
+  /// sent to an offline reader waits until it expires.
   public let connectionStatus: ConnectionStatus
-  /// Whether the reader is running a check. Treat any value other than ``Activity/idle`` as
-  /// unavailable.
+  /// ``Activity/busy`` when the reader is running a check. Treat any value other than
+  /// ``Activity/idle`` as unavailable.
   ///
   /// Starting a check for another sale on a busy reader replaces that check if the customer hasn't
   /// started presenting, and throws ``TerminalError/readerBusy`` if they have. While this device's
@@ -60,11 +60,11 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
   public let activity: Activity
   public let lastSeenAt: Date?
 
-  @available(*, deprecated, renamed: "connectionStatus")
+  @available(*, deprecated, message: "Use connectionStatus == .online")
   public var online: Bool { connectionStatus == .online }
 
-  @available(*, deprecated, renamed: "activity")
-  public var busy: Bool { activity == .busy }
+  @available(*, deprecated, message: "Use activity != .idle")
+  public var busy: Bool { activity != .idle }
 
   public init(
     id: String, name: String?, connectionStatus: ConnectionStatus, activity: Activity = .idle, lastSeenAt: Date?
@@ -76,7 +76,7 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
     self.lastSeenAt = lastSeenAt
   }
 
-  @available(*, deprecated, renamed: "init(id:name:connectionStatus:activity:lastSeenAt:)")
+  @available(*, deprecated, message: "Use init(id:name:connectionStatus:activity:lastSeenAt:)")
   public init(id: String, name: String?, online: Bool, busy: Bool = false, lastSeenAt: Date?) {
     self.init(
       id: id, name: name, connectionStatus: online ? .online : .offline, activity: busy ? .busy : .idle,
