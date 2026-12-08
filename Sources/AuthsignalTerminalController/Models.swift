@@ -50,18 +50,24 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
   /// True when the reader contacted Authsignal in the last 90 seconds. A check sent to an offline
   /// reader waits until it expires.
   public let online: Bool
+  /// True when the reader has a check that hasn't finished. Starting a check for another sale on it
+  /// replaces that check if the customer hasn't started presenting, and throws
+  /// ``TerminalError/readerBusy`` if they have. While this device's own check is pending,
+  /// ``TerminalController/startCheck(on:reference:)`` throws ``TerminalError/checkPending`` instead.
+  public let busy: Bool
   public let lastSeenAt: Date?
 
-  public init(id: String, name: String?, online: Bool, lastSeenAt: Date?) {
+  public init(id: String, name: String?, online: Bool, busy: Bool = false, lastSeenAt: Date?) {
     self.id = id
     self.name = name
     self.online = online
+    self.busy = busy
     self.lastSeenAt = lastSeenAt
   }
 
   enum CodingKeys: String, CodingKey {
     case id = "terminalId"
-    case name, online, lastSeenAt
+    case name, online, busy, lastSeenAt
   }
 
   public init(from decoder: Decoder) throws {
@@ -69,6 +75,7 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
     id = try c.decode(String.self, forKey: .id)
     name = try c.decodeIfPresent(String.self, forKey: .name)
     online = try c.decodeIfPresent(Bool.self, forKey: .online) ?? false
+    busy = try c.decodeIfPresent(Bool.self, forKey: .busy) ?? false
     lastSeenAt = c.lenientDate(.lastSeenAt)
   }
 }
