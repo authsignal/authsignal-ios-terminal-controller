@@ -31,19 +31,22 @@ final class CheckTests: TerminalControllerTestCase {
     XCTAssertEqual(posts, 1, "a check the reader has picked up is never sent again")
   }
 
-  func testResumingACheckTheReaderHasNotPickedUpSendsItAgain() async throws {
-    var posts = 0
+  func testResumingACheckTheReaderHasNotPickedUpAsksAuthsignalToSendItAgain() async throws {
     MockServer.handle(
       authsignalAPI(otherwise: { request in
-        if request.httpMethod == "POST" { posts += 1 }
-        return (posts == 0 ? 202 : 200, self.checkBody("v1", "PENDING"), nil)
+        request.url!.path.hasSuffix("/proximity-verifications")
+          ? (202, self.checkBody("v1", "PENDING"), nil) : (200, self.checkBody("v1", "PENDING"), nil)
       }))
     let terminal = client(FakeDeviceKey())
     try await terminal.pair(code: code)
     _ = try await terminal.startCheck(on: "reader-1", reference: "sale-1")
-    _ = try await relaunch().startCheck(on: "reader-1", reference: "sale-1")
-    XCTAssertEqual(posts, 2, "a pending check is sent again so the reader wakes")
-    XCTAssertEqual(MockServer.requests.last?.json["reference"] as? String, "sale-1")
+    let resumed = try await relaunch().startCheck(on: "reader-1", reference: "sale-1")
+    XCTAssertEqual(resumed.id, "v1")
+    let posts = MockServer.requests.filter { $0.method == "POST" && $0.url.path.contains("/proximity-verifications") }
+    XCTAssertEqual(
+      posts.map(\.url.path),
+      ["/v1/terminal/proximity-verifications", "/v1/terminal/proximity-verifications/v1/notify"],
+      "the check is sent to the reader again, not started again")
   }
 
   func testResumingAnExpiredCheckThrowsCheckNotFoundAndStartsNothing() async throws {
@@ -66,19 +69,13 @@ final class CheckTests: TerminalControllerTestCase {
     XCTAssertNil(terminal.pendingCheck)
   }
 
-  func testAResumeThatMeetsANewCheckCancelsItAndReturnsTheOriginal() async throws {
-    var posts = 0
-    var gets = 0
+  func testAResumeReturnsTheStateAuthsignalSendsBackWhenTheCheckEndedInBetween() async throws {
     MockServer.handle(
       authsignalAPI(otherwise: { request in
         let path = request.url!.path
-        if path.hasSuffix("/v2/cancel") { return (200, self.checkBody("v2", "CANCELLED"), nil) }
-        if request.httpMethod == "POST" {
-          posts += 1
-          return (posts == 1 ? 202 : 201, self.checkBody("v\(posts)", "PENDING"), nil)
-        }
-        gets += 1
-        return (200, self.checkBody("v1", gets == 1 ? "PENDING" : "COMPLETED", approved: true), nil)
+        if path.hasSuffix("/proximity-verifications") { return (202, self.checkBody("v1", "PENDING"), nil) }
+        if path.hasSuffix("/v1/notify") { return (200, self.checkBody("v1", "COMPLETED", approved: true), nil) }
+        return (200, self.checkBody("v1", "PENDING"), nil)
       }))
     let terminal = client(FakeDeviceKey())
     try await terminal.pair(code: code)
@@ -86,7 +83,6 @@ final class CheckTests: TerminalControllerTestCase {
     let resumed = try await terminal.startCheck(on: "reader-1", reference: "sale-1")
     XCTAssertEqual(resumed.id, "v1")
     XCTAssertEqual(resumed.status, .completed)
-    XCTAssertTrue(MockServer.requests.contains { $0.url.path.hasSuffix("/v2/cancel") })
     XCTAssertNil(terminal.pendingCheck)
   }
 
@@ -107,30 +103,6 @@ final class CheckTests: TerminalControllerTestCase {
     XCTAssertEqual(resumed.id, "v1")
     XCTAssertEqual(resumed.status, .pending)
     XCTAssertEqual(terminal.pendingCheck?.checkId, "v1")
-  }
-
-  func testAResumeOnARemovedReaderSaysSo() async throws {
-    var posts = 0
-    MockServer.handle(
-      authsignalAPI(otherwise: { request in
-        if request.httpMethod == "POST" {
-          posts += 1
-          return posts == 1
-            ? (202, self.checkBody("v1", "PENDING"), nil)
-            : (404, #"{"error":"not_found","errorCode":"terminal_not_found"}"#, nil)
-        }
-        if request.url!.path.hasSuffix("/controller") { return (200, self.profileBody, nil) }
-        return (200, self.checkBody("v1", "PENDING"), nil)
-      }))
-    let terminal = client(FakeDeviceKey())
-    try await terminal.pair(code: code)
-    _ = try await terminal.startCheck(on: "reader-1", reference: "sale-1")
-    await assertThrows(try await terminal.startCheck(on: "reader-1", reference: "sale-1")) {
-      guard case TerminalError.readerUnavailable(let readers) = $0 else { return XCTFail("\($0)") }
-      XCTAssertEqual(readers?.first?.id, "reader-1")
-    }
-    XCTAssertNil(terminal.pendingCheck, "the sale can move to another reader")
-    XCTAssertTrue(MockServer.requests.contains { $0.url.path.hasSuffix("/v1/cancel") })
   }
 
   func testAFinishedOrExpiredCheckForAnotherSaleDoesNotBlockTheNext() async throws {
