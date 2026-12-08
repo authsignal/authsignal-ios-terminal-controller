@@ -54,4 +54,12 @@ final class ResultTests: TerminalControllerTestCase {
     XCTAssertEqual(check.result?.credentials.count, 1, "the unreadable credential is left out")
     XCTAssertFalse(check.isApproved)
   }
+
+  func testAReaderIsBusyOnlyWhenAuthsignalSaysSo() throws {
+    func decode(_ json: String) throws -> TerminalReader {
+      try JSONDecoder().decode(TerminalReader.self, from: Data(json.utf8))
+    }
+    XCTAssertTrue(try decode(#"{"terminalId":"reader-1","online":true,"busy":true}"#).busy)
+    XCTAssertFalse(try decode(#"{"terminalId":"reader-1","online":true}"#).busy, "older servers don't send it")
+  }
 }
