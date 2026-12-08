@@ -22,7 +22,7 @@ Swift Package Manager only. In Xcode choose **File â†’ Add Package Dependenciesâ
 `https://github.com/authsignal/authsignal-ios-terminal-controller`, or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/authsignal/authsignal-ios-terminal-controller", .upToNextMinor(from: "0.1.0"))
+.package(url: "https://github.com/authsignal/authsignal-ios-terminal-controller", .upToNextMinor(from: "0.2.0"))
 ```
 
 Then add the `AuthsignalTerminalController` product to your app target. While the SDK is 0.x, a minor
