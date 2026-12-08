@@ -17,7 +17,7 @@ final class PairingTests: TerminalControllerTestCase {
     try await terminal.pair(code: "abcd-efgh 12")
     let readers = try await terminal.readers()
     XCTAssertEqual(readers.map(\.id), ["reader-1"])
-    XCTAssertTrue(readers[0].online)
+    XCTAssertEqual(readers[0].connectionStatus, .online)
     XCTAssertNotNil(readers[0].lastSeenAt)
 
     let claim = MockServer.requests[0]
