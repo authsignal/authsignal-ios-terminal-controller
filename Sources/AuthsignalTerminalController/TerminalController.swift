@@ -248,7 +248,7 @@ public final class TerminalController: Sendable {
         if existing.readerId == readerId, existing.reference == reference {
           let check = try await check(id: id)
           guard check.status == .pending else { return check }
-          return try await wake(check, reference: reference)
+          return try await wake(check)
         }
         do {
           guard try await check(id: id).isFinished else { throw TerminalError.checkPending }
@@ -279,34 +279,13 @@ public final class TerminalController: Sendable {
     }
   }
 
-  /// Sends a pending check again so the reader wakes. Authsignal returns the same check while it is
-  /// still the reader's active one. If it ended in between and Authsignal made a new check, the new one
-  /// is cancelled. When the reader has left the location, the check is cancelled and forgotten, and
-  /// ``TerminalError/readerUnavailable(readers:)`` is thrown so the sale can move to another reader. Any
-  /// other failure returns `check` as fetched.
-  private func wake(_ check: TerminalCheck, reference: String) async throws -> TerminalCheck {
-    let response: HTTPResponse
+  /// Asks Authsignal to send a pending check to its reader again, so the reader wakes. Authsignal
+  /// never starts, replaces or cancels a check for this. Returns the check's state afterwards. Any
+  /// failure other than ``TerminalError/checkNotFound`` returns `check` as fetched.
+  private func wake(_ check: TerminalCheck) async throws -> TerminalCheck {
     do {
-      response = try await authorized(
-        "POST", "proximity-verifications", body: ["terminalId": check.readerId, "reference": reference])
-    } catch is CancellationError {
-      throw CancellationError()
-    } catch {
-      return check
-    }
-    if response.status == 404, response.serverError.errorCode == "terminal_not_found" {
-      await cancelEvenIfCallerIsCancelled(check.id)
-      try? store.clearPending { $0.checkId == check.id }
-      throw TerminalError.readerUnavailable(readers: try? await readers())
-    }
-    guard response.isSuccess, let woken = try? response.decode(TerminalCheck.self) else { return check }
-    guard woken.id != check.id else {
-      if woken.isFinished { try? store.clearPending { $0.checkId == check.id } }
-      return woken
-    }
-    await cancelEvenIfCallerIsCancelled(woken.id)
-    do {
-      return try await self.check(id: check.id)
+      return try await checkRequest(
+        "POST", "proximity-verifications/\(Transport.segment(check.id))/notify", id: check.id, body: [:])
     } catch is CancellationError {
       throw CancellationError()
     } catch TerminalError.checkNotFound {
@@ -314,11 +293,6 @@ public final class TerminalController: Sendable {
     } catch {
       return check
     }
-  }
-
-  /// Cancels a check from a separate task, so the request still goes out when the caller is cancelled.
-  private func cancelEvenIfCallerIsCancelled(_ id: String) async {
-    _ = await Task { try? await self.cancelCheck(id: id) }.value
   }
 
   /// The current state of a check.

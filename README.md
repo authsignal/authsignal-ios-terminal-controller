@@ -146,11 +146,8 @@ if let pending = controller.pendingCheck {
 ```
 
 Once Authsignal has confirmed a check, resuming returns that check. If the reader hasn't picked it up,
-the SDK sends it again so the reader wakes; if that fails, you get the check as it was. If the check
-ended in that moment, Authsignal starts a new one, which the SDK cancels when it gets the reply. On a
-reader shared by two POS, that rare race can also cancel a check the other POS had just started. If
-the reader has left the location, the check is cancelled and forgotten, and you get `readerUnavailable`
-with the current readers, so you can start the sale on another one.
+the SDK asks Authsignal to send it to the reader again so the reader wakes; if that fails, you get the
+check as it was. Resuming a confirmed check never starts, replaces or cancels a check.
 
 `startCheck` for a different sale throws `TerminalError.checkPending` while the confirmed check is
 still running. If it has finished or expired, the next sale starts as normal.
