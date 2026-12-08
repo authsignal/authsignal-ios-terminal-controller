@@ -55,11 +55,25 @@ final class ResultTests: TerminalControllerTestCase {
     XCTAssertFalse(check.isApproved)
   }
 
-  func testAReaderIsBusyOnlyWhenAuthsignalSaysSo() throws {
+  func testAReaderReportsConnectionAndActivitySeparately() throws {
     func decode(_ json: String) throws -> TerminalReader {
       try JSONDecoder().decode(TerminalReader.self, from: Data(json.utf8))
     }
-    XCTAssertTrue(try decode(#"{"terminalId":"reader-1","online":true,"busy":true}"#).busy)
-    XCTAssertFalse(try decode(#"{"terminalId":"reader-1","online":true}"#).busy, "older servers don't send it")
+    let reader = try decode(#"{"terminalId":"reader-1","connectionStatus":"offline","activity":"busy"}"#)
+    XCTAssertEqual(reader.connectionStatus, .offline)
+    XCTAssertEqual(reader.activity, .busy)
+    XCTAssertEqual(try decode(#"{"terminalId":"reader-1","activity":"updating"}"#).activity.rawValue, "updating")
+
+    let older = try decode(#"{"terminalId":"reader-1","online":true,"busy":true}"#)
+    XCTAssertEqual(older.connectionStatus, .online, "older servers send booleans")
+    XCTAssertEqual(older.activity, .busy)
+    XCTAssertEqual(try decode(#"{"terminalId":"reader-1","online":true}"#).activity, .idle)
+  }
+
+  @available(*, deprecated)
+  func testOlderAppsTreatAnUnknownActivityAsBusy() throws {
+    let json = #"{"terminalId":"reader-1","activity":"updating","busy":false}"#
+    let reader = try JSONDecoder().decode(TerminalReader.self, from: Data(json.utf8))
+    XCTAssertTrue(reader.busy)
   }
 }

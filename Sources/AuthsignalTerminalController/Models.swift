@@ -47,35 +47,76 @@ public struct TerminalReader: Decodable, Equatable, Identifiable, Sendable {
   /// The reader's ID. Pass it to ``TerminalController/startCheck(on:reference:)``.
   public let id: String
   public let name: String?
-  /// True when the reader contacted Authsignal in the last 90 seconds. A check sent to an offline
-  /// reader waits until it expires.
-  public let online: Bool
-  /// True when the reader has a check that hasn't finished. Starting a check for another sale on it
-  /// replaces that check if the customer hasn't started presenting, and throws
-  /// ``TerminalError/readerBusy`` if they have. While this device's own check is pending,
-  /// ``TerminalController/startCheck(on:reference:)`` throws ``TerminalError/checkPending`` instead.
-  public let busy: Bool
+  /// ``ConnectionStatus/online`` when the reader contacted Authsignal in the last 90 seconds. A check
+  /// sent to an offline reader waits until it expires.
+  public let connectionStatus: ConnectionStatus
+  /// ``Activity/busy`` when the reader is running a check. Treat any value other than
+  /// ``Activity/idle`` as unavailable.
+  ///
+  /// Starting a check for another sale on a busy reader replaces that check if the customer hasn't
+  /// started presenting, and throws ``TerminalError/readerBusy`` if they have. While this device's
+  /// own check is pending, ``TerminalController/startCheck(on:reference:)`` throws
+  /// ``TerminalError/checkPending`` instead.
+  public let activity: Activity
   public let lastSeenAt: Date?
 
-  public init(id: String, name: String?, online: Bool, busy: Bool = false, lastSeenAt: Date?) {
+  @available(*, deprecated, message: "Use connectionStatus == .online")
+  public var online: Bool { connectionStatus == .online }
+
+  @available(*, deprecated, message: "Use activity != .idle")
+  public var busy: Bool { activity != .idle }
+
+  public init(
+    id: String, name: String?, connectionStatus: ConnectionStatus, activity: Activity = .idle, lastSeenAt: Date?
+  ) {
     self.id = id
     self.name = name
-    self.online = online
-    self.busy = busy
+    self.connectionStatus = connectionStatus
+    self.activity = activity
     self.lastSeenAt = lastSeenAt
+  }
+
+  @available(*, deprecated, message: "Use init(id:name:connectionStatus:activity:lastSeenAt:)")
+  public init(id: String, name: String?, online: Bool, busy: Bool = false, lastSeenAt: Date?) {
+    self.init(
+      id: id, name: name, connectionStatus: online ? .online : .offline, activity: busy ? .busy : .idle,
+      lastSeenAt: lastSeenAt)
+  }
+
+  public struct ConnectionStatus: RawRepresentable, Hashable, Codable, Sendable, CustomStringConvertible {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public var description: String { rawValue }
+
+    public static let online = ConnectionStatus(rawValue: "online")
+    public static let offline = ConnectionStatus(rawValue: "offline")
+  }
+
+  public struct Activity: RawRepresentable, Hashable, Codable, Sendable, CustomStringConvertible {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public var description: String { rawValue }
+
+    public static let idle = Activity(rawValue: "idle")
+    /// Running a check, for this device or another one.
+    public static let busy = Activity(rawValue: "busy")
   }
 
   enum CodingKeys: String, CodingKey {
     case id = "terminalId"
-    case name, online, busy, lastSeenAt
+    case name, connectionStatus, activity, online, busy, lastSeenAt
   }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     id = try c.decode(String.self, forKey: .id)
     name = try c.decodeIfPresent(String.self, forKey: .name)
-    online = try c.decodeIfPresent(Bool.self, forKey: .online) ?? false
-    busy = try c.decodeIfPresent(Bool.self, forKey: .busy) ?? false
+    connectionStatus =
+      try c.decodeIfPresent(ConnectionStatus.self, forKey: .connectionStatus)
+      ?? (try c.decodeIfPresent(Bool.self, forKey: .online) == true ? .online : .offline)
+    activity =
+      try c.decodeIfPresent(Activity.self, forKey: .activity)
+      ?? (try c.decodeIfPresent(Bool.self, forKey: .busy) == true ? .busy : .idle)
     lastSeenAt = c.lenientDate(.lastSeenAt)
   }
 }
