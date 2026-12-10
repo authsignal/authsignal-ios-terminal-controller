@@ -14,7 +14,7 @@ dependencies: [
 ]
 ```
 
-Then add the `AuthsignalTerminalController` product to your app target. Requires iOS 16 or later.
+Then add the `AuthsignalTerminalController` product to your app target. Requires iOS 15 or later.
 
 ## Initialization
 
