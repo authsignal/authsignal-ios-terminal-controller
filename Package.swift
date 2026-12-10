@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
   name: "AuthsignalTerminalController",
   platforms: [
-    .iOS(.v16)
+    .iOS(.v15)
   ],
   products: [
     .library(
